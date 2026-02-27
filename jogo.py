@@ -1,181 +1,166 @@
-import tkinter as tk
-import random
-import os
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>2048 em JavaScript</title>
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; background: #000; color: white; }
+    #game { display: grid; grid-template-columns: repeat(4, 100px); gap: 10px; margin: 20px auto; width: max-content; }
+    .cell { width: 100px; height: 100px; display: flex; align-items: center; justify-content: center;
+            font-size: 25px; font-weight: bold; border-radius: 5px; }
+    #overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.9); display: none; flex-direction: column;
+      align-items: center; justify-content: center; color: blue;
+    }
+    #overlay h1 { font-size: 40px; margin-bottom: 20px; }
+    #overlay button { font-size: 20px; padding: 10px 20px; }
+  </style>
+</head>
+<body>
+  <h1>2048</h1>
+  <div id="score">Pontuação: 0</div>
+  <div id="recorde">Recorde: 0</div>
+  <div id="game"></div>
 
-SIZE = 4
-FONT = ("Arial", 25, "bold")
+  <div id="overlay">
+    <h1>SE FUDEU!</h1>
+    <button onclick="restartGame()">Tentar novamente</button>
+  </div>
 
-COLORS = {
-    0: ("#808080", "#000000"),
-    2: ("#ADD8E6", "#000000"),
-    4: ("#ede0c8", "#000000"),
-    8: ("#f2b179", "#f9f6f2"),
-    16: ("#f59563", "#f9f6f2"),
-    32: ("#f67c5f", "#f9f6f2"),
-    64: ("#f65e3b", "#f9f6f2"),
-    128: ("#edcf72", "#f9f6f2"),
-    256: ("#edcc61", "#f9f6f2"),
-    512: ("#edc850", "#f9f6f2"),
-    1024: ("#edc53f", "#f9f6f2"),
-    2048: ("#edc22e", "#f9f6f2"),
-}
+  <script>
+    const SIZE = 4;
+    let board, score, recorde = 0;
 
-RECORD_FILE = "recorde.txt"
+    const COLORS = {
+      0: ["#808080", "#000000"],
+      2: ["#ADD8E6", "#000000"],
+      4: ["#ede0c8", "#000000"],
+      8: ["#f2b179", "#f9f6f2"],
+      16: ["#f59563", "#f9f6f2"],
+      32: ["#f67c5f", "#f9f6f2"],
+      64: ["#f65e3b", "#f9f6f2"],
+      128: ["#edcf72", "#f9f6f2"],
+      256: ["#edcc61", "#f9f6f2"],
+      512: ["#edc850", "#f9f6f2"],
+      1024: ["#edc53f", "#f9f6f2"],
+      2048: ["#edc22e", "#f9f6f2"]
+    };
 
-class Game2048:
-    def __init__(self, root):
-        self.root = root
-        self.root.title("2048 - Exemplo")
-        self.board = [[0]*SIZE for _ in range(SIZE)]
-        self.cells = [[None]*SIZE for _ in range(SIZE)]
-        self.score = 0
-        self.high_score = self.load_recorde()
+    function initBoard() {
+      board = Array.from({length: SIZE}, () => Array(SIZE).fill(0));
+      score = 0;
+      const gameDiv = document.getElementById("game");
+      gameDiv.innerHTML = "";
+      for (let i = 0; i < SIZE; i++) {
+        for (let j = 0; j < SIZE; j++) {
+          const cell = document.createElement("div");
+          cell.className = "cell";
+          cell.id = `cell-${i}-${j}`;
+          gameDiv.appendChild(cell);
+        }
+      }
+      addNumber(); addNumber();
+      updateBoard();
+    }
 
-        # Frame com fundo preto
-        self.frame = tk.Frame(root, bg="#000000")
-        self.frame.pack(padx=10, pady=10)
+    function addNumber() {
+      let empty = [];
+      for (let i = 0; i < SIZE; i++) {
+        for (let j = 0; j < SIZE; j++) {
+          if (board[i][j] === 0) empty.push([i, j]);
+        }
+      }
+      if (empty.length > 0) {
+        let [i, j] = empty[Math.floor(Math.random() * empty.length)];
+        board[i][j] = Math.random() < 0.9 ? 2 : 4;
+      }
+    }
 
-        # Labels de score
-        self.score_label = tk.Label(root, text=f"Pontuação: {self.score}",
-                                    font=("Arial", 14, "bold"),
-                                    bg="#000000", fg="white")
-        self.score_label.pack()
-        self.high_score_label = tk.Label(root, text=f"Recorde: {self.high_score}",
-                                         font=("Arial", 14, "bold"),
-                                         bg="#000000", fg="white")
-        self.high_score_label.pack()
+    function updateBoard() {
+      for (let i = 0; i < SIZE; i++) {
+        for (let j = 0; j < SIZE; j++) {
+          const val = board[i][j];
+          const cell = document.getElementById(`cell-${i}-${j}`);
+          cell.textContent = val === 0 ? "" : val;
+          const [bg, fg] = COLORS[val] || ["#3c3a32", "#f9f6f2"];
+          cell.style.background = bg;
+          cell.style.color = fg;
+        }
+      }
+      document.getElementById("score").textContent = "Pontuação: " + score;
+      document.getElementById("recorde").textContent = "Recorde: " + recorde;
+    }
 
-        # Criar células visuais
-        for i in range(SIZE):
-            for j in range(SIZE):
-                cell = tk.Label(self.frame, text="", width=6, height=3,
-                                font=FONT, bg="#cdc1b4", borderwidth=2, relief="ridge")
-                cell.grid(row=i, column=j, padx=5, pady=5)
-                self.cells[i][j] = cell
+    function compress(line) {
+      line = line.filter(x => x !== 0);
+      for (let i = 0; i < line.length - 1; i++) {
+        if (line[i] === line[i+1]) {
+          line[i] *= 2;
+          score += line[i];
+          line.splice(i+1, 1);
+        }
+      }
+      while (line.length < SIZE) line.push(0);
+      return line;
+    }
 
-        self.add_number()
-        self.add_number()
-        self.update_board()
+    function move(direction) {
+      let newBoard;
+      if (direction === "left") {
+        newBoard = board.map(row => compress(row));
+      } else if (direction === "right") {
+        newBoard = board.map(row => compress(row.reverse()).reverse());
+      } else if (direction === "up") {
+        newBoard = transpose(board).map(row => compress(row));
+        newBoard = transpose(newBoard);
+      } else if (direction === "down") {
+        newBoard = transpose(board).map(row => compress(row.reverse()).reverse());
+        newBoard = transpose(newBoard);
+      }
+      if (JSON.stringify(newBoard) !== JSON.stringify(board)) {
+        board = newBoard;
+        addNumber();
+        updateBoard();
+        if (!canMove()) gameOver();
+      }
+    }
 
-        # Bind de teclas
-        self.root.bind("<Up>", lambda e: self.move("up"))
-        self.root.bind("<Down>", lambda e: self.move("down"))
-        self.root.bind("<Left>", lambda e: self.move("left"))
-        self.root.bind("<Right>", lambda e: self.move("right"))
+    function transpose(matrix) {
+      return matrix[0].map((_, i) => matrix.map(row => row[i]));
+    }
 
-    def load_recorde(self):
-        if os.path.exists(RECORD_FILE):
-            with open(RECORD_FILE, "r") as f:
-                try:
-                    return int(f.read())
-                except:
-                    return 0
-        return 0
+    function canMove() {
+      for (let i = 0; i < SIZE; i++) {
+        for (let j = 0; j < SIZE; j++) {
+          if (board[i][j] === 0) return true;
+          if (j < SIZE-1 && board[i][j] === board[i][j+1]) return true;
+          if (i < SIZE-1 && board[i][j] === board[i+1][j]) return true;
+        }
+      }
+      return false;
+    }
 
-    def save_recorde(self):
-        with open(RECORD_FILE, "w") as f:
-            f.write(str(self.high_score))
+    function gameOver() {
+      if (score > recorde) recorde = score;
+      document.getElementById("overlay").style.display = "flex";
+      setTimeout(restartGame, 10000); // reinicia sozinho em 10s
+    }
 
-    def add_number(self):
-        empty = [(i, j) for i in range(SIZE) for j in range(SIZE) if self.board[i][j] == 0]
-        if not empty:
-            return
-        i, j = random.choice(empty)
-        self.board[i][j] = random.choices([2, 4], weights=[0.9, 0.1])[0]
+    function restartGame() {
+      document.getElementById("overlay").style.display = "none";
+      initBoard();
+    }
 
-    def update_board(self):
-        for i in range(SIZE):
-            for j in range(SIZE):
-                val = self.board[i][j]
-                bg, fg = COLORS.get(val, ("#3c3a32", "#f9f6f2"))
-                self.cells[i][j].config(text=str(val) if val != 0 else "", bg=bg, fg=fg)
-        self.score_label.config(text=f"Pontuação: {self.score}")
-        self.high_score_label.config(text=f"Recorde: {self.high_score}")
+    document.addEventListener("keydown", e => {
+      if (e.key === "ArrowLeft") move("left");
+      if (e.key === "ArrowRight") move("right");
+      if (e.key === "ArrowUp") move("up");
+      if (e.key === "ArrowDown") move("down");
+    });
 
-    def compress(self, line):
-        new = [x for x in line if x != 0]
-        i = 0
-        while i < len(new)-1:
-            if new[i] == new[i+1]:
-                new[i] *= 2
-                self.score += new[i]
-                new.pop(i+1)
-            i += 1
-        return new + [0]*(SIZE - len(new))
+    initBoard();
+  </script>
+</body>
+</html>
 
-    def move(self, direction):
-        if direction == "left":
-            new_board = [self.compress(row) for row in self.board]
-        elif direction == "right":
-            new_board = [list(reversed(self.compress(list(reversed(row))))) for row in self.board]
-        elif direction == "up":
-            trans = list(map(list, zip(*self.board)))
-            trans = [self.compress(row) for row in trans]
-            new_board = list(map(list, zip(*trans)))
-        elif direction == "down":
-            trans = list(map(list, zip(*self.board)))
-            trans = [list(reversed(self.compress(list(reversed(row))))) for row in trans]
-            new_board = list(map(list, zip(*trans)))
-        else:
-            return
-
-        if new_board != self.board:
-            self.board = new_board
-            self.add_number()
-            self.update_board()
-            if not self.can_move():
-                self.game_over()
-
-    def can_move(self):
-        for i in range(SIZE):
-            for j in range(SIZE):
-                if self.board[i][j] == 0:
-                    return True
-        for i in range(SIZE):
-            for j in range(SIZE-1):
-                if self.board[i][j] == self.board[i][j+1]:
-                    return True
-        for i in range(SIZE-1):
-            for j in range(SIZE):
-                if self.board[i][j] == self.board[i+1][j]:
-                    return True
-        return False
-
-    def game_over(self):
-        if self.score > self.high_score:
-            self.high_score = self.score
-            self.save_recorde()
-
-        # Cria uma tela de mensagem sobreposta
-        overlay = tk.Frame(self.root, bg="#000000")  # fundo preto
-        overlay.place(relx=0.5, rely=0.5, anchor="center")
-
-        msg_label = tk.Label(overlay,
-                             text="VOCÊ PERDEU!",
-                             font=("Arial", 40, "bold"),
-                             bg="#000000", fg="blue")  # letras azuis
-        msg_label.pack(pady=10)
-
-        btn = tk.Button(overlay, text="Tentar novamente",
-                        font=("Arial", 20, "bold"),
-                        command=lambda: self.restart_game(overlay))
-        btn.pack(pady=10)
-
-        # Se não clicar, reinicia sozinho após 10 segundos
-        self.root.after(10000, lambda: self.restart_game(overlay))
-
-    def restart_game(self, overlay):
-        overlay.destroy()
-        self.score = 0
-        self.board = [[0]*SIZE for _ in range(SIZE)]
-        self.add_number()
-        self.add_number()
-        self.update_board()
-
-def main():
-    root = tk.Tk()
-    Game2048(root)
-    root.mainloop()
-
-if __name__ == "__main__":
-    main()
